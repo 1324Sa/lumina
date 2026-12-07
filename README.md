@@ -63,6 +63,54 @@ assets/css/style.css       styles
 tests/core.test.js         test suite
 ```
 
+## Skills Acquired
+
+What I learned and practised while taking Lumina from a concept deck to a live research platform.
+
+### Computer architecture
+- Instruction set architecture (ISA) design: fixed-length 64-bit encoding, opcode/class fields, register files
+- VLIW (Very Long Instruction Word) design: bundles, slot rules, static scheduling, read-before-write semantics
+- SIMD vector processing: 16-lane vectors, lane masks, fused multiply-add, reductions
+- Predication as a branch-free alternative to speculation
+- Pipeline hazards and stalls: scoreboard interlocks, memory-port contention, branch penalties
+- Memory hierarchy: planar vs 3D-stacked (TSV) memory, latency vs bandwidth
+- Performance and energy modelling: cycles, instructions per cycle, pJ/bit, static power, energy-delay product
+
+### Semiconductors and photonics
+- Wide-bandgap materials (GaN) vs silicon, and why GaN CMOS logic is still an open problem (p-channel devices)
+- Silicon-photonic interconnects and WDM (wavelength-division multiplexing)
+- Physical limits of optical logic: nonlinearity, cascadability, signal restoration
+- Why dynamic power (P ∝ C·V²·f) and wire delay limit clock speed
+- Classical vs quantum computing: different problem classes, not competitors
+
+### Research method
+- Turning engineering claims into testable hypotheses with metrics and thresholds (H1–H5)
+- Separating proven technology, open research and physically impossible ideas
+- Building a reading list from the literature (VLIW/EPIC, optical NoCs, GaN CMOS, gem5)
+- Planning a staged research roadmap and a first paper
+- Basics of patentability (novelty, non-obviousness, enablement), as general background and not legal advice
+
+### Software engineering
+- JavaScript ES modules with a single source of truth shared by the docs, tools and tests
+- Writing a two-pass assembler: parsing, symbol tables, directives, error reporting
+- Writing a cycle-level simulator: functional and timing models, 64-bit BigInt arithmetic
+- Automated testing in Node.js (34 tests: examples, encode/decode round-trip, edge cases)
+- Headless browser testing with Playwright
+
+### Web development
+- Multi-page static site with HTML5 and CSS (custom properties, grid, responsive design)
+- Interactive UI: code editor, register/vector/memory viewers, experiments, shareable links
+- Accessibility basics: semantic structure, ARIA labels, keyboard shortcuts, reduced-motion support
+
+### Git, GitHub and deployment
+- Deploying a site with GitHub Pages (`.nojekyll`, branch/root settings)
+- Diagnosing a broken deployment: the web uploader flattened the folders, which broke relative paths
+- Fixing the repository structure with `git mv`, committing and pushing
+
+### Critical thinking
+- Reviewing my own design honestly and fixing internal contradictions (32- vs 64-bit, clockless vs 20 GHz)
+- Reframing bold ideas into realistic forms, for example multi-colour speculation becoming predication and the optical tunnel becoming streaming loads
+
 ## Status and honesty note
 
 There is no Lumina chip. Timing and energy results come from a model with editable, illustrative
