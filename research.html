@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina Research Agenda — hypotheses, roadmap, reading list</title>
+<meta name="claude:search" content="Research agenda for the Lumina processor platform: testable hypotheses about 3D-stacked and photonic memory systems, VLIW scheduling and predication, a roadmap and a reading list.">
+<meta name="description" content="Lumina's research agenda: testable hypotheses about 3D-stacked and photonic memory systems, VLIW scheduling and predication, a staged roadmap and a reading list.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div class="wrap">
+      <span class="eyebrow">Research agenda</span>
+      <h1>Every claim becomes a hypothesis</h1>
+      <p>A vision says "faster". Research says "faster by how much, on which workload, under which assumptions, measured how". This page lists the questions Lumina is built to answer, how each will be tested, and where it stands.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Method</h2>
+      <div class="grid grid-4">
+        <div class="card"><span class="icon">1</span><h3>State it</h3><p class="muted">Write the hypothesis so it can be wrong, with a metric and a threshold.</p></div>
+        <div class="card"><span class="icon">2</span><h3>Source the numbers</h3><p class="muted">Replace illustrative model parameters with values from published papers, each with a citation.</p></div>
+        <div class="card"><span class="icon">3</span><h3>Measure</h3><p class="muted">Run the kernels under every configuration; report cycles, energy, energy-delay product and stalls.</p></div>
+        <div class="card"><span class="icon">4</span><h3>Publish</h3><p class="muted">Release code, parameters and results together so anyone can reproduce or challenge them.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Hypotheses</h2>
+      <p class="muted">Status labels: <span class="pill info">testable now</span> can be explored in the playground today &middot; <span class="pill warn">needs calibration</span> needs literature-sourced parameters before results mean anything &middot; <span class="pill">literature only</span> outside what a simulator can settle.</p>
+      <div class="grid" style="gap:14px;margin-top:16px">
+        <div class="card" id="h1">
+          <div class="btn-row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">H1 &middot; 3D-stacked memory cuts runtime on data-heavy kernels</h3><span class="pill info">testable now</span></div>
+          <p style="margin-top:10px">On streaming and matrix kernels, placing memory on top of logic (short TSV links) reduces cycles by at least 2&times; compared with planar memory, while compute-bound kernels change by less than 10%.</p>
+          <p class="muted small"><b>Metric:</b> cycles, memory-stall cycles. <b>Kernels:</b> examples 5 (mat-vec) and 6 (stream copy) vs 4 (ILP). <b>Tool:</b> playground &rarr; Compare memory systems. <b>Preliminary (illustrative parameters):</b> mat-vec runs about 2&times; faster stacked than planar, and the ILP kernel is unchanged.</p>
+        </div>
+        <div class="card" id="h2">
+          <div class="btn-row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">H2 &middot; Photonic links save energy only above a traffic threshold</h3><span class="pill warn">needs calibration</span></div>
+          <p style="margin-top:10px">An on-chip photonic link lowers total data-movement energy compared with electrical links only when utilisation is high enough to cover the always-on laser and conversion overhead. Below that threshold, 3D-stacked electrical links win.</p>
+          <p class="muted small"><b>Metric:</b> total energy, energy-delay product, break-even laser power. <b>Tool:</b> playground &rarr; Laser-power sweep. <b>Preliminary (illustrative parameters):</b> the stacked preset beats the photonic one on all seven examples. Whether that holds with real device numbers is the research question.</p>
+        </div>
+        <div class="card" id="h3">
+          <div class="btn-row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">H3 &middot; Compiler-scheduled bundles deliver real parallelism</h3><span class="pill info">testable now</span></div>
+          <p style="margin-top:10px">Hand- or compiler-scheduled 4-wide bundles achieve at least 1.3 instructions per cycle on regular kernels, while irregular, branchy code stays near 1. That is the lesson of Itanium, and Lumina should measure it rather than assume it.</p>
+          <p class="muted small"><b>Metric:</b> instructions per cycle, speed-up versus serialized code. <b>Tool:</b> playground &rarr; VLIW vs serialized. <b>Preliminary:</b> the ILP example gains about 1.3&times; from bundling.</p>
+        </div>
+        <div class="card" id="h4">
+          <div class="btn-row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">H4 &middot; Predication beats branching for short if/else blocks</h3><span class="pill info">testable now</span></div>
+          <p style="margin-top:10px">For if/else blocks shorter than the taken-branch penalty plus one bundle, predicated code is faster. For longer blocks, wasted slots make it slower. This replaces the concept's "free" multi-colour speculation with a measurable trade-off.</p>
+          <p class="muted small"><b>Metric:</b> cycles versus block length and branch penalty. <b>Tool:</b> example 3; vary the branch penalty in model parameters.</p>
+        </div>
+        <div class="card" id="h5">
+          <div class="btn-row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">H5 &middot; GaN complementary logic could serve niche, high-temperature control logic</h3><span class="pill">literature only</span></div>
+          <p style="margin-top:10px">GaN is unlikely to replace silicon for dense, high-clock CPU logic in the near term, mainly because high-performance p-channel GaN transistors are still immature. GaN CMOS may suit smaller controllers in hot or high-voltage environments, such as power electronics, automotive and space.</p>
+          <p class="muted small"><b>Method:</b> structured literature review of GaN CMOS demonstrations (gate delay, density, p-FET performance, temperature). <b>Output:</b> a survey section in the first paper.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap grid grid-2" style="align-items:start">
+      <div>
+        <h2>Roadmap</h2>
+        <p class="muted">Each phase ends with a public, checkable result. Dates are targets, not promises.</p>
+        <div class="callout"><p><b>First paper target:</b> "Memory-system trade-offs for a statically scheduled SIMD core: 3D-stacked vs photonic links". It combines the literature review (H5, parameter sources) with H1&ndash;H2 results. A student workshop or a regional IEEE conference is a realistic venue.</p></div>
+      </div>
+      <div class="timeline">
+        <div class="step done"><h4>Phase 0 &middot; Concept</h4>
+          <ul><li class="done">Lumina 1 co-design proposal (GaN, photonics, ISA ideas)</li></ul></div>
+        <div class="step done"><h4>Phase 1 &middot; Platform</h4>
+          <ul><li class="done">ISA v0.1 with bit-exact encoding</li><li class="done">Two-pass assembler with clear errors</li><li class="done">Cycle-level simulator with timing and energy models</li><li class="done">Automated tests, this website</li></ul></div>
+        <div class="step now"><h4>Phase 2 &middot; Validation</h4>
+          <ul><li>Literature review: optical NoCs, 3D stacking, GaN CMOS, VLIW/EPIC</li><li>Replace every default parameter with a cited value</li><li>Cross-check scalar timing against a gem5 in-order core</li><li>Benchmark set: GEMV, GEMM tile, convolution, FIR filter, sort</li></ul></div>
+        <div class="step"><h4>Phase 3 &middot; Prism compiler</h4>
+          <ul><li>Tiny C subset to Lumina assembly</li><li>List scheduler that packs bundles</li><li>Auto-vectorisation of simple loops</li></ul></div>
+        <div class="step"><h4>Phase 4 &middot; RTL + FPGA</h4>
+          <ul><li>SystemVerilog VLIW + SIMD core (photonic parts stay as models)</li><li>Verilator co-simulation against this simulator</li><li>Run the benchmark set on an FPGA board</li></ul></div>
+        <div class="step"><h4>Phase 5 &middot; Collaboration</h4>
+          <ul><li>Share results with photonics / semiconductor labs (e.g. KAUST, KACST)</li><li>Open the repository to contributors</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reading">
+    <div class="wrap">
+      <h2>Reading list</h2>
+      <p class="muted">Starting points for the literature review. Search links go to Google Scholar.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Topic</th><th>Work</th></tr></thead>
+        <tbody id="refs"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Contribute or reproduce</h2>
+      <div class="grid grid-3">
+        <div class="card"><h3>Run the tests</h3><p class="muted">Clone the repository and run <code>node tests/core.test.js</code>. No dependencies are needed.</p></div>
+        <div class="card"><h3>Add a kernel</h3><p class="muted">Write it in the playground, check the output, and add it to <code>assets/js/examples.js</code> with its expected result.</p></div>
+        <div class="card"><h3>Challenge a number</h3><p class="muted">Every parameter is editable. If you have a better source, open an issue with the citation.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/js/site.js"></script>
+<script>
+const REFS = [
+  ['VLIW / EPIC', 'J. A. Fisher, "Very Long Instruction Word Architectures and the ELI-512," ISCA, 1983.'],
+  ['VLIW / EPIC', 'M. S. Schlansker and B. R. Rau, "EPIC: Explicitly Parallel Instruction Computing," IEEE Computer, 2000.'],
+  ['Architecture method', 'J. L. Hennessy and D. A. Patterson, Computer Architecture: A Quantitative Approach (latest edition).'],
+  ['Optical interconnects', 'D. A. B. Miller, "Device Requirements for Optical Interconnects to Silicon Chips," Proceedings of the IEEE, 2009.'],
+  ['Photonic NoC', 'D. Vantrease et al., "Corona: System Implications of Emerging Nanophotonic Technology," ISCA, 2008.'],
+  ['Photonic NoC', 'G. Kurian et al., "ATAC: A 1000-Core Cache-Coherent Processor with On-Chip Optical Network," PACT, 2010.'],
+  ['Photonic processors', 'C. Sun et al., "Single-chip microprocessor that communicates directly using light," Nature, 2015.'],
+  ['Photonic compute', 'Y. Shen et al., "Deep learning with coherent nanophotonic circuits," Nature Photonics, 2017.'],
+  ['GaN logic', 'Z. Zheng et al., "Gallium nitride-based complementary logic integrated circuits," Nature Electronics, 2021.', 'https://www.nature.com/articles/s41928-021-00611-y'],
+  ['GaN logic', 'N. Chowdhury, "GaN Complementary Metal-Oxide-Semiconductor (CMOS) Technology," PhD thesis, MIT, 2022.', 'https://dspace.mit.edu/handle/1721.1/144603'],
+  ['Simulation', 'N. Binkert et al., "The gem5 Simulator," ACM SIGARCH Computer Architecture News, 2011.'],
+];
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.getElementById('refs').innerHTML = REFS.map(([topic, ref, url]) => {
+  const title = (ref.match(/"([^"]+)"/) || [null, ref])[1];
+  const link = url || `https://scholar.google.com/scholar?q=${encodeURIComponent(title)}`;
+  return `<tr><td class="muted">${topic}</td><td>${esc(ref)} <a href="${link}" target="_blank" rel="noopener">${url ? 'open' : 'search'}&nbsp;&rarr;</a></td></tr>`;
+}).join('');
+</script>
+</body>
+</html>

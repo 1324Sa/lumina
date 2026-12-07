@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina — Open research platform for electro-photonic VLIW processors</title>
+<meta name="claude:search" content="Overview of Lumina, an open research platform for a 64-bit VLIW and SIMD processor instruction set. Visitors read about the architecture, see sample assembly code and a staged roadmap. Dark technical site with a spectrum accent, similar to an open-source CPU project homepage.">
+<meta name="description" content="Lumina is an open processor-architecture research platform: a 64-bit VLIW + SIMD instruction set, an in-browser assembler and cycle-level simulator, and a research agenda on 3D-stacked and photonic memory systems.">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%238a5cff'/%3E%3Cstop offset='.5' stop-color='%232fc6ff'/%3E%3Cstop offset='1' stop-color='%23ff4f6d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Crect x='8' y='8' width='16' height='16' rx='3' fill='%23080b14'/%3E%3C/svg%3E">
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <span class="eyebrow">Open research platform &middot; ISA v0.1</span>
+      <h1>Lumina: a processor you can <span class="grad">program, measure and question</span></h1>
+      <p class="lead">Lumina began as a bold concept for a GaN-photonic processor. Here it becomes something testable: an open 64-bit VLIW + SIMD instruction set, an assembler and cycle-level simulator that run in your browser, and a research agenda where every architectural claim is a hypothesis with a number attached.</p>
+      <div class="btn-row">
+        <a class="btn primary" href="playground.html">Open the playground &rarr;</a>
+        <a class="btn" href="isa.html">Read the ISA specification</a>
+        <a class="btn" href="research.html">Research agenda</a>
+      </div>
+      <div class="spectrum-bar" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="stats">
+        <div><b>64-bit</b><span>fixed instruction word</span></div>
+        <div><b>4-wide</b><span>VLIW bundles, compiler-scheduled</span></div>
+        <div><b>16 lanes</b><span>512-bit vector registers (int32 / f32)</span></div>
+        <div><b>32 + 32 + 8</b><span>scalar, vector and predicate registers</span></div>
+        <div><b>3</b><span>memory-system models to compare</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <span class="eyebrow">What's here</span>
+      <h2>Four parts, one platform</h2>
+      <p class="muted" style="max-width:760px">Everything runs as a static site: no server and no install. The same JavaScript core powers the documentation, the playground and the automated tests.</p>
+      <div class="grid grid-4" style="margin-top:20px">
+        <a class="card" href="isa.html"><span class="icon">01 / SPEC</span><h3>Instruction set</h3><p class="muted">Bit-exact 64-bit encoding, bundle rules, predication, lane masks and a 68-instruction reference.</p></a>
+        <a class="card" href="playground.html"><span class="icon">02 / TOOLS</span><h3>Assembler + simulator</h3><p class="muted">Write Lumina assembly, step through bundles, inspect registers, vectors and memory, see every stall.</p></a>
+        <a class="card" href="research.html"><span class="icon">03 / SCIENCE</span><h3>Research agenda</h3><p class="muted">Five testable hypotheses, a staged roadmap from simulator to FPGA, and a curated reading list.</p></a>
+        <a class="card" href="design-notes.html"><span class="icon">04 / HONESTY</span><h3>Design notes</h3><p class="muted">How each idea in the original Lumina 1 concept maps to physics, evidence and this platform.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap grid grid-2" style="align-items:start">
+      <div>
+        <span class="eyebrow">A taste of Lumina assembly</span>
+        <h2>Bundles, vectors and streams</h2>
+        <p class="muted">Instructions joined by <code>||</code> issue together in one VLIW bundle. Vector instructions work on 16 lanes at once. Streaming loads (<code>VLD.S</code>) are the realistic form of the concept's "optical tunnel": they walk through memory and advance the pointer automatically.</p>
+        <p class="muted">This loop computes a 64-element floating-point dot product. In the playground you can run it against three memory systems and compare cycles, energy and stalls.</p>
+        <a class="btn" href="playground.html#dot-product">Run this example &rarr;</a>
+      </div>
+<pre class="code"><span class="c">; X . Y with streaming loads and fused multiply-add</span>
+        <span class="k">LI</span>   <span class="r">r1</span>, <span class="l">X</span>     || <span class="k">LI</span> <span class="r">r2</span>, <span class="l">Y</span>
+        <span class="k">LI</span>   <span class="r">r3</span>, <span class="n">4</span>               <span class="c">; 64 / 16 lanes</span>
+        <span class="k">VBCAST</span> <span class="r">v0</span>, <span class="r">r0</span>            <span class="c">; acc = 0</span>
+<span class="l">loop:</span>   <span class="k">VLD.S</span> <span class="r">v1</span>, (<span class="r">r1</span>)+ || <span class="k">ADDI</span> <span class="r">r3</span>, <span class="r">r3</span>, <span class="n">-1</span>
+        <span class="k">VLD.S</span> <span class="r">v2</span>, (<span class="r">r2</span>)+
+        <span class="k">VFMA</span>  <span class="r">v0</span>, <span class="r">v1</span>, <span class="r">v2</span> || <span class="k">BNE</span> <span class="r">r3</span>, <span class="r">r0</span>, <span class="l">loop</span>
+        <span class="k">VFREDSUM</span> <span class="r">v5</span>, <span class="r">v0</span>          <span class="c">; = 1040.0</span>
+        <span class="k">HALT</span></pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap grid grid-2" style="align-items:start">
+      <div>
+        <span class="eyebrow">Roadmap</span>
+        <h2>From concept to silicon-grade research</h2>
+        <p class="muted">Lumina grows in stages. Each stage produces something others can use and check.</p>
+        <a class="btn" href="research.html#roadmap">Full roadmap &rarr;</a>
+      </div>
+      <div class="timeline">
+        <div class="step done"><h4>Phase 0 &middot; Concept</h4><span class="muted small">Lumina 1 hardware-software co-design proposal.</span></div>
+        <div class="step done"><h4>Phase 1 &middot; Platform</h4><span class="muted small">ISA v0.1, assembler, cycle-level simulator, this site.</span></div>
+        <div class="step now"><h4>Phase 2 &middot; Validation</h4><span class="muted small">Calibrate parameters from the literature; compare with gem5.</span></div>
+        <div class="step"><h4>Phase 3 &middot; Prism compiler</h4><span class="muted small">A C subset compiled to scheduled Lumina bundles.</span></div>
+        <div class="step"><h4>Phase 4 &middot; RTL + FPGA</h4><span class="muted small">A SystemVerilog VLIW + SIMD core running real programs.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="callout warn">
+        <p><b>What Lumina is not (yet).</b> There is no Lumina chip. The GaN logic and photonic parts of the original concept are research questions, not finished technology; this platform models them with stated, editable assumptions so they can be tested honestly. See the <a href="design-notes.html">design notes</a> for what is proven, what is open, and what physics rules out.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/js/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "lumina-research-platform",
+  "version": "0.1.0",
+  "description": "Lumina: an open research platform for electro-photonic VLIW processor architecture (ISA, assembler, cycle-level simulator).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node tests/core.test.js"
+  },
+  "author": "Saleh Khaled Saleh Alzhrani",
+  "license": "MIT"
+}

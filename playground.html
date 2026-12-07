@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina Playground — assembler and cycle-level simulator</title>
+<meta name="claude:search" content="Browser-based assembler and cycle-level processor simulator. Visitors write assembly, run or step it, inspect registers, vectors and memory, and compare memory-system models for cycles and energy. Similar to an online CPU emulator or IDE.">
+<meta name="description" content="Write Lumina assembly in your browser, assemble it to 64-bit machine code, and run it on a cycle-level VLIW + SIMD simulator with three memory-system models.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <div class="page-head" style="padding-bottom:18px">
+    <div class="wrap">
+      <span class="eyebrow">Playground</span>
+      <h1>Assemble, run, measure</h1>
+      <p>Write Lumina assembly, assemble it to 64-bit machine words, and run it bundle by bundle. Switch memory systems to see how latency, bandwidth and laser power change cycles and energy.</p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="toolbar">
+      <select id="example" aria-label="Load an example"></select>
+      <button class="btn sm primary" id="btnRun" title="Ctrl+Enter">&#9654; Run</button>
+      <button class="btn sm" id="btnStep" title="F10">Step bundle</button>
+      <button class="btn sm" id="btnReset">Reset</button>
+      <button class="btn sm" id="btnAsm">Assemble only</button>
+      <span class="spacer"></span>
+      <label class="small muted" for="preset">Memory system</label>
+      <select id="preset" aria-label="Memory-system preset"></select>
+      <button class="btn sm" id="btnShare" title="Copy a link that contains this program">Copy link</button>
+    </div>
+
+    <div class="pg">
+      <div class="grid" style="gap:18px;align-content:start">
+        <div class="panel">
+          <div class="panel-head"><b>program.lum</b><span id="exSummary" class="dim" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></div>
+          <div class="editor">
+            <div class="gutter" id="gutter" aria-hidden="true"></div>
+            <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Lumina assembly source"></textarea>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><b>Console</b><span class="spacer" style="flex:1"></span><span id="status" class="status"></span></div>
+          <div class="console" id="console" role="log" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="grid" style="gap:18px;align-content:start">
+        <div class="panel">
+          <div class="panel-head"><b>Run statistics</b><span class="dim" id="presetName"></span></div>
+          <div class="panel-body">
+            <div class="kv" id="statsKv"></div>
+            <div style="margin-top:14px">
+              <div class="small muted">Where the cycles went</div>
+              <div class="bar" id="cycleBar"></div>
+              <div class="legend"><span><i style="background:#4f7dff"></i>issuing</span><span><i style="background:#ffc45c"></i>data stalls</span><span><i style="background:#ff8a3d"></i>memory port</span><span><i style="background:#ff4f6d"></i>branch penalty</span></div>
+            </div>
+            <div style="margin-top:14px">
+              <div class="small muted">Where the energy went</div>
+              <div class="bar" id="energyBar"></div>
+              <div class="legend"><span><i style="background:#3fe0a0"></i>compute</span><span><i style="background:#2fc6ff"></i>data movement</span><span><i style="background:#b48cff"></i>static (laser)</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="tabs" role="tablist">
+            <button class="on" data-tab="regs" role="tab">Registers</button>
+            <button data-tab="vecs" role="tab">Vectors</button>
+            <button data-tab="mem" role="tab">Memory</button>
+            <button data-tab="code" role="tab">Machine code</button>
+            <button data-tab="tl" role="tab">Timeline</button>
+          </div>
+          <div class="tabpane on" id="tab-regs">
+            <div class="filter-bar" style="margin-top:0">
+              <div class="seg" id="regFmt"><button class="on" data-f="dec">Decimal</button><button data-f="hex">Hex</button></div>
+              <span class="small muted">PC = bundle <b id="pcVal">0</b> &middot; cycle <b id="cycVal">0</b></span>
+            </div>
+            <div class="regs" id="regs"></div>
+            <div class="preds" id="preds"></div>
+          </div>
+          <div class="tabpane" id="tab-vecs">
+            <div class="filter-bar" style="margin-top:0">
+              <div class="seg" id="vecFmt"><button class="on" data-f="i32">int32</button><button data-f="f32">f32</button></div>
+              <label class="small muted"><input type="checkbox" id="vecAll"> show all 32</label>
+            </div>
+            <div id="vecs"></div>
+          </div>
+          <div class="tabpane" id="tab-mem">
+            <div class="filter-bar" style="margin-top:0">
+              <input type="text" id="memAddr" value="0x1000" style="max-width:130px" aria-label="Start address">
+              <div class="seg" id="memFmt"><button class="on" data-f="i32">int32</button><button data-f="f32">f32</button><button data-f="hex">hex</button></div>
+              <select id="memSym" aria-label="Jump to data label"></select>
+            </div>
+            <div class="memgrid" id="memView"></div>
+          </div>
+          <div class="tabpane" id="tab-code">
+            <p class="small muted" style="margin-top:0">Each row is one 64-bit instruction word. Rows with the same bundle number issue together (P = 1 links an instruction to the next one).</p>
+            <table class="listing" id="listing"></table>
+          </div>
+          <div class="tabpane" id="tab-tl">
+            <p class="small muted" style="margin-top:0">Last bundles issued: issue cycle, stall cycles before issue, and the instructions.</p>
+            <div id="timeline"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="box" id="cfgBox">
+      <summary>Model parameters <span class="dim small" style="font-weight:400">edit the assumptions behind the numbers</span></summary>
+      <div>
+        <p class="small muted">Starting values are illustrative, not measurements. Changing a value switches the preset to "custom". Replacing these with sourced numbers is part of research Phase 2.</p>
+        <div class="cfg" id="cfgFields"></div>
+        <h4 style="margin:18px 0 8px">Functional units</h4>
+        <div class="cfg" id="unitFields"></div>
+        <div class="btn-row" style="margin-top:14px"><button class="btn sm" id="btnCfgReset">Restore preset values</button></div>
+      </div>
+    </details>
+
+    <details class="box" open>
+      <summary>Experiments <span class="dim small" style="font-weight:400">run the current program under different conditions</span></summary>
+      <div>
+        <div class="btn-row">
+          <button class="btn sm" id="btnCompare">Compare memory systems</button>
+          <button class="btn sm" id="btnSerial">VLIW vs serialized</button>
+          <button class="btn sm" id="btnSweep">Laser-power sweep (photonic)</button>
+        </div>
+        <div class="compare-out" id="compareOut"><p class="small muted">Results appear here. Each experiment re-assembles and runs the program from scratch.</p></div>
+      </div>
+    </details>
+
+    <details class="box">
+      <summary>Quick reference</summary>
+      <div class="small muted">
+        <p><code>||</code> joins instructions into a bundle (max 4: 2 scalar, 1 vector, 1 memory, 1 control-flow last). <code>(p1)</code> / <code>(!p1)</code> predicate an instruction. <code>@0x00FF</code> masks vector lanes. Memory operands: <code>8(r1)</code>; streaming: <code>(r1)+</code>. Debug: <code>PRINT r1</code>, <code>VPRINT v1</code>, <code>VPRINTF v1</code>. Shortcuts: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> run, <kbd>F10</kbd> step. Full details in the <a href="isa.html">ISA specification</a>.</p>
+      </div>
+    </details>
+  </div>
+</main>
+<script type="module" src="assets/js/site.js"></script>
+<script type="module" src="assets/js/playground.js"></script>
+</body>
+</html>

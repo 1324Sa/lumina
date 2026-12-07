@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina ISA v0.1 — Specification</title>
+<meta name="claude:search" content="Specification of the Lumina instruction set: 64-bit instruction format diagram, registers, VLIW bundle rules, predication, lane masks and a filterable instruction reference. Reads like a processor architecture manual.">
+<meta name="description" content="The Lumina ISA v0.1 specification: 64-bit instruction format, VLIW bundle rules, registers, predication, lane masks, memory model and full instruction reference.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div class="wrap">
+      <span class="eyebrow">Specification &middot; v0.1 &middot; draft</span>
+      <h1>Lumina Instruction Set Architecture</h1>
+      <p>A 64-bit, statically scheduled VLIW + SIMD instruction set. This page is generated from the same table that drives the assembler and simulator, so the documentation and the tools cannot drift apart.</p>
+    </div>
+  </div>
+
+  <div class="wrap doc">
+    <nav class="toc" aria-label="Contents">
+      <a href="#principles">1. Design principles</a>
+      <a href="#registers">2. Registers</a>
+      <a href="#format">3. Instruction word</a>
+      <a href="#bundles">4. Bundles (VLIW)</a>
+      <a href="#predication">5. Predicates &amp; masks</a>
+      <a href="#memory">6. Memory model</a>
+      <a href="#timing">7. Timing model</a>
+      <a href="#reference">8. Instruction reference</a>
+      <a href="#syntax">9. Assembler syntax</a>
+      <a href="#encoding">10. Encoding example</a>
+      <a href="#changes">11. Changes from the concept</a>
+    </nav>
+
+    <div>
+      <section id="principles">
+        <h2>1. Design principles</h2>
+        <div class="grid grid-2">
+          <div class="card"><h3>Fixed 64-bit words</h3><p class="muted">Every instruction has the same length and field positions, so decoding is a direct wiring of bits to control signals: no length decoding and no microcode.</p></div>
+          <div class="card"><h3>The compiler schedules</h3><p class="muted">Up to four independent instructions share a bundle. The hardware checks register readiness (a scoreboard) but never reorders, keeping the core simple.</p></div>
+          <div class="card"><h3>Wide, maskable vectors</h3><p class="muted">32 vector registers of 512 bits (16 &times; 32-bit lanes). A 16-bit lane mask on each vector instruction turns lanes off to save work.</p></div>
+          <div class="card"><h3>Predication over guessing</h3><p class="muted">Short if/else code runs without branches: both sides issue, and a predicate register decides which results are kept.</p></div>
+        </div>
+      </section>
+
+      <section id="registers">
+        <h2>2. Registers</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>File</th><th>Names</th><th>Width</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Scalar</td><td><code>r0</code>&ndash;<code>r31</code></td><td>64 bit</td><td><code>r0</code> always reads 0. Aliases: <code>zero</code> = r0, <code>sp</code> = r30, <code>ra</code> = r31 (link register for <code>CALL</code>).</td></tr>
+            <tr><td>Vector</td><td><code>v0</code>&ndash;<code>v31</code></td><td>512 bit</td><td>16 lanes &times; 32 bit. Each lane is read as int32 or IEEE-754 f32 depending on the instruction.</td></tr>
+            <tr><td>Predicate</td><td><code>p0</code>&ndash;<code>p7</code></td><td>1 bit</td><td><code>p0</code> is always true. Written by <code>PEQ / PNE / PLT / PGE</code>.</td></tr>
+            <tr><td>Program counter</td><td>PC</td><td>&mdash;</td><td>Counts <em>bundles</em>, not bytes. Branch offsets are in bundles.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="format">
+        <h2>3. Instruction word</h2>
+        <p class="muted">All instructions use one 64-bit layout. Unused fields are zero.</p>
+        <div id="bitfield" class="bitfield" role="img" aria-label="64-bit instruction format"></div>
+        <div class="table-wrap" style="margin-top:16px"><table id="fieldTable">
+          <thead><tr><th>Field</th><th>Bits</th><th>Width</th><th>Meaning</th></tr></thead><tbody></tbody>
+        </table></div>
+        <div class="callout"><p>The <b>class</b> field is the concept's "Op-Mode": it tells the decoder which execution unit to wake before anything else is decoded. The <b>P</b> bit is the concept's "Parallel-Flag".</p></div>
+      </section>
+
+      <section id="bundles">
+        <h2>4. Bundles (VLIW)</h2>
+        <p>A bundle is a group of instructions issued in the same cycle. In assembly, separate them with <code>||</code>. In machine code, every instruction except the last in a bundle has <b>P = 1</b>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Rule</th><th>Limit</th></tr></thead>
+          <tbody>
+            <tr><td>Instructions per bundle</td><td>at most 4</td></tr>
+            <tr><td>Scalar (ALU, multiply, divide, predicate set)</td><td>at most 2</td></tr>
+            <tr><td>Vector (ALU, multiply/FMA, reduction)</td><td>at most 1</td></tr>
+            <tr><td>Memory (loads, stores, <code>FENCE</code>)</td><td>at most 1</td></tr>
+            <tr><td>Control flow (branches, <code>JMP</code>, <code>CALL</code>, <code>RET</code>, <code>HALT</code>)</td><td>at most 1, and it must be last</td></tr>
+            <tr><td><code>NOP</code>, <code>SYNC</code>, <code>PRINT</code>, <code>VPRINT</code>, <code>VPRINTF</code></td><td>take no slot</td></tr>
+            <tr><td>Two writes to the same register</td><td>error, unless under opposite predicates <code>(pN)</code> / <code>(!pN)</code></td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout"><p><b>Read-before-write.</b> Every instruction in a bundle reads its sources <em>before</em> any of them writes. <code>MOV r1, r2 || MOV r2, r1</code> swaps two registers in one bundle. The assembler warns when an instruction reads a register written earlier in the same bundle, because it sees the old value.</p></div>
+      </section>
+
+      <section id="predication">
+        <h2>5. Predicates and lane masks</h2>
+        <h3>Predication</h3>
+        <p>Any instruction can be guarded by a predicate: <code>(p1) ADD r1, r2, r3</code> executes only if p1 is true, and <code>(!p1) &hellip;</code> only if it is false. A guarded-off instruction still occupies its slot but writes nothing. This is the realistic version of the concept's "Multi-Chroma Speculation": both paths really are executed, but the cost is explicit (slots and energy), not free.</p>
+<pre class="code">        <span class="k">PLT</span> <span class="r">p1</span>, <span class="r">r1</span>, <span class="r">r2</span>                          <span class="c">; p1 = r1 &lt; r2</span>
+  (<span class="r">p1</span>)  <span class="k">MOV</span> <span class="r">r3</span>, <span class="r">r2</span>     || (!<span class="r">p1</span>) <span class="k">MOV</span> <span class="r">r3</span>, <span class="r">r1</span>      <span class="c">; r3 = max(r1, r2), no branch</span></pre>
+        <h3 style="margin-top:24px">Lane masks</h3>
+        <p>Vector instructions take an optional 16-bit mask after <code>@</code>. Bit <i>i</i> enables lane <i>i</i>. Disabled lanes keep their old value (for loads and arithmetic) or are not written to memory (for stores). Reductions only sum enabled lanes. Default: <code>@0xFFFF</code>.</p>
+<pre class="code">        <span class="k">VADD</span> <span class="r">v2</span>, <span class="r">v1</span>, <span class="r">v1</span> <span class="n">@0x00FF</span>                   <span class="c">; only lanes 0-7 are written</span></pre>
+      </section>
+
+      <section id="memory">
+        <h2>6. Memory model</h2>
+        <ul class="muted">
+          <li>64 KiB data memory, byte-addressed, little-endian. Instructions live in a separate program memory (Harvard model).</li>
+          <li><code>LD/ST</code> move 8 bytes, <code>LW/SW</code> 4 bytes, <code>VLD/VST</code> 64 bytes. Accesses must be 4-byte aligned.</li>
+          <li><code>VLD.S vd, (rs1)+</code> and <code>VST.S vs, (rs1)+</code> are <b>streaming</b> accesses: they use <code>rs1</code> as the address and then add 64 to it. This is the realistic form of the concept's <code>STREAM</code> "optical tunnel".</li>
+          <li>One memory port: at most one memory instruction per bundle, and a wide transfer keeps the port busy for <code>ceil(bits / link bits-per-cycle)</code> cycles.</li>
+          <li>Out-of-range or misaligned accesses stop the machine with an error that names the line.</li>
+        </ul>
+      </section>
+
+      <section id="timing">
+        <h2>7. Timing and energy model</h2>
+        <p>The simulator is <b>cycle-level</b>: it issues one bundle per cycle in order and stalls when a source register is not ready yet (scoreboard interlock) or the memory port is busy. It counts stalls by cause.</p>
+        <div class="table-wrap"><table id="unitTable">
+          <thead><tr><th>Unit</th><th>Bundle slot</th><th class="num">Latency (cycles)</th><th class="num">Energy / op (pJ)</th></tr></thead><tbody></tbody>
+        </table></div>
+        <p class="muted small" style="margin-top:10px">Memory latency = preset latency + extra cycles for wide transfers. Data-movement energy = bits moved &times; pJ/bit of the chosen link. Static energy = always-on power (e.g. lasers) &times; run time. All values are illustrative defaults: change them in the playground and replace them with values from the literature as part of the research (see <a href="research.html">H1&ndash;H2</a>).</p>
+        <div class="table-wrap" style="margin-top:16px"><table id="presetTable">
+          <thead><tr><th>Memory-system preset</th><th class="num">Load latency</th><th class="num">Link bits/cycle</th><th class="num">pJ/bit</th><th class="num">Static mW</th><th>Idea</th></tr></thead><tbody></tbody>
+        </table></div>
+      </section>
+
+      <section id="reference">
+        <h2>8. Instruction reference</h2>
+        <div class="filter-bar">
+          <input type="text" id="filter" placeholder="Filter instructions (e.g. VF, load, branch)" aria-label="Filter instructions">
+          <div class="seg" id="classSeg" role="group" aria-label="Instruction class">
+            <button class="on" data-c="all">All</button><button data-c="scalar">Scalar</button><button data-c="vector">Vector</button><button data-c="memory">Memory</button><button data-c="control">Control</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="insTable">
+          <thead><tr><th>Mnemonic</th><th>Operands</th><th>Class / opcode</th><th>Unit</th><th>Operation</th></tr></thead><tbody></tbody>
+        </table></div>
+        <p class="muted small" id="insCount" style="margin-top:8px"></p>
+      </section>
+
+      <section id="syntax">
+        <h2>9. Assembler syntax</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Element</th><th>Syntax</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>Comment</td><td><code>;</code> or <code>//</code> to end of line</td><td><code>ADD r1, r2, r3 ; sum</code></td></tr>
+            <tr><td>Label</td><td><code>name:</code> before an instruction or directive</td><td><code>loop: ADDI r1, r1, -1</code></td></tr>
+            <tr><td>Bundle</td><td>instructions joined by <code>||</code> on one line</td><td><code>LI r1, 0 || LI r2, 1</code></td></tr>
+            <tr><td>Predicate</td><td><code>(pN)</code> or <code>(!pN)</code> before the mnemonic</td><td><code>(!p2) SUB r1, r1, r4</code></td></tr>
+            <tr><td>Lane mask</td><td><code>@value</code> after a vector instruction</td><td><code>VLD v1, 0(r2) @0x000F</code></td></tr>
+            <tr><td>Numbers</td><td>decimal, <code>0x</code> hex, <code>0b</code> binary, <code>'c'</code> characters, <code>_</code> separators</td><td><code>LI r1, 0x7F_FF</code></td></tr>
+            <tr><td>Symbol arithmetic</td><td><code>symbol + n</code>, <code>symbol - n</code></td><td><code>LI r1, table+16</code></td></tr>
+          </tbody>
+        </table></div>
+        <h3 style="margin-top:24px">Directives</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Directive</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><td><code>.text</code></td><td>Following lines are instructions (default).</td></tr>
+            <tr><td><code>.data [addr]</code></td><td>Following lines are data, optionally starting at <code>addr</code> (default 0x1000).</td></tr>
+            <tr><td><code>.org addr</code> / <code>.align n</code></td><td>Move the data cursor / align it to <code>n</code> bytes.</td></tr>
+            <tr><td><code>.equ NAME, value</code></td><td>Define a constant.</td></tr>
+            <tr><td><code>.i32</code> / <code>.word</code>, <code>.i64</code>, <code>.f32</code>, <code>.byte</code></td><td>Lists of values, comma separated.</td></tr>
+            <tr><td><code>.space n</code></td><td>Reserve <code>n</code> zero bytes.</td></tr>
+            <tr><td><code>.fill n, v</code> / <code>.ffill n, v</code></td><td><code>n</code> copies of int32 / f32 value <code>v</code>.</td></tr>
+            <tr><td><code>.iseq start, step, n</code> / <code>.fseq &hellip;</code></td><td>Arithmetic sequence of <code>n</code> int32 / f32 values.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="encoding">
+        <h2>10. Encoding example</h2>
+        <p class="muted">The bundle below is assembled live by the reference assembler on this page.</p>
+        <pre class="code" id="encSrc"></pre>
+        <div class="table-wrap" style="margin-top:14px"><table id="encTable">
+          <thead><tr><th>Instruction</th><th>Machine word (hex)</th><th>opcode</th><th>class</th><th>P</th><th>pred</th><th>rd</th><th>rs1</th><th>rs2</th><th>mask</th><th>imm</th></tr></thead><tbody></tbody>
+        </table></div>
+      </section>
+
+      <section id="changes">
+        <h2>11. Changes from the concept deck</h2>
+        <ul class="muted">
+          <li>Instruction length fixed at <b>64 bits</b> (the deck mentioned both 32 and 64).</li>
+          <li><code>PRED.EXEC</code> &rarr; general predication with <code>p1</code>&ndash;<code>p7</code>. <code>STREAM.OPEN</code> &rarr; <code>VLD.S</code> / <code>VST.S</code>. <code>VFMA_512</code> &rarr; <code>VFMA</code> with lane masks.</li>
+          <li>Removed for now: <code>S-AND/S-OR</code>, <code>WAVE.SWAP</code>, <code>CHROMA.SHIFT</code> (optical logic is an open research problem), <code>COOL.FLOW</code> (cooling is not an ISA concern), <code>FREQ_TUNE</code> (clock is a model parameter). Reasons in the <a href="design-notes.html">design notes</a>.</li>
+          <li>The clock is explicit: the model is cycle-based, not "clockless".</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="assets/js/site.js"></script>
+<script type="module">
+import { INSTRUCTIONS, FIELDS, UNITS, PRESETS, assemble, hex64, decode, CLASSES } from './assets/js/lumina-core.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// bit field diagram
+const colors = ['#8a5cff', '#4f7dff', '#2fc6ff', '#3fe0a0', '#9be15d', '#ffd34d', '#ffad4d', '#ff8a3d', '#ff4f6d'];
+const bf = document.getElementById('bitfield');
+FIELDS.forEach((f, i) => {
+  const w = f.hi - f.lo + 1;
+  const d = document.createElement('div');
+  d.className = 'f';
+  d.style.gridColumn = `span ${w}`;
+  d.style.background = colors[i % colors.length];
+  d.title = `${f.name}: bits ${f.hi}-${f.lo}`;
+  d.innerHTML = `${esc(f.name)}<small>${f.hi === f.lo ? f.hi : `${f.hi}:${f.lo}`}</small>`;
+  bf.append(d);
+});
+document.querySelector('#fieldTable tbody').innerHTML = FIELDS.map((f) =>
+  `<tr><td><code>${f.name}</code></td><td>${f.hi === f.lo ? f.hi : `${f.hi}&ndash;${f.lo}`}</td><td>${f.hi - f.lo + 1}</td><td>${esc(f.desc)}</td></tr>`).join('');
+
+// units & presets
+const slotName = { S: 'Scalar', V: 'Vector', M: 'Memory', C: 'Control', null: 'none' };
+document.querySelector('#unitTable tbody').innerHTML = Object.entries(UNITS).map(([k, u]) =>
+  `<tr><td>${esc(u.label)} <span class="dim">(${k})</span></td><td>${slotName[u.group]}</td><td class="num">${k === 'mem' || k === 'vmem' ? 'preset' : u.lat}</td><td class="num">${u.pj}</td></tr>`).join('');
+document.querySelector('#presetTable tbody').innerHTML = Object.values(PRESETS).map((p) =>
+  `<tr><td>${esc(p.name)}</td><td class="num">${p.memLatency}</td><td class="num">${p.linkBitsPerCycle}</td><td class="num">${p.linkPjPerBit}</td><td class="num">${p.staticPowerMw}</td><td class="muted">${esc(p.note)}</td></tr>`).join('');
+
+// instruction reference
+let cls = 'all';
+const tbody = document.querySelector('#insTable tbody');
+const filter = document.getElementById('filter');
+function renderIns() {
+  const q = filter.value.trim().toLowerCase();
+  const rows = INSTRUCTIONS.filter((d) => (cls === 'all' || d.cls === cls) &&
+    (!q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q) || d.cls.includes(q) || UNITS[d.unit].label.toLowerCase().includes(q)));
+  tbody.innerHTML = rows.map((d) => `<tr id="op-${d.name}">
+    <td><code>${d.name}</code></td>
+    <td><code>${esc(d.syntax || '—')}${d.vectorish ? ' [@mask]' : ''}</code></td>
+    <td><span class="pill">${d.clsId.toString(2).padStart(2, '0')}</span> ${d.cls} / ${d.opcode}</td>
+    <td class="muted">${esc(UNITS[d.unit].label)}</td>
+    <td>${esc(d.desc)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No instruction matches.</td></tr>';
+  document.getElementById('insCount').textContent = `${rows.length} of ${INSTRUCTIONS.length} instructions shown.`;
+}
+filter.addEventListener('input', renderIns);
+document.getElementById('classSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cls = b.dataset.c;
+  document.querySelectorAll('#classSeg button').forEach((x) => x.classList.toggle('on', x === b));
+  renderIns();
+});
+renderIns();
+
+// live encoding example
+const src = `loop: (p1) VFMA v0, v1, v2 @0x00FF || ADDI r3, r3, -1 || BNE r3, r0, loop
+HALT`;
+document.getElementById('encSrc').textContent = src;
+const asm = assemble(src);
+const rows = [];
+for (const ins of asm.program.bundles[0]) {
+  const d = decode(ins.word);
+  rows.push(`<tr><td><code>${esc(ins.src)}</code></td><td><code>${hex64(ins.word)}</code></td><td>${d.opcode}</td><td>${d.cls.toString(2).padStart(2, '0')}</td><td>${d.parallel ? 1 : 0}</td><td>${d.pred.neg ? '!' : ''}p${d.pred.reg}</td><td>${d.rd}</td><td>${d.rs1}</td><td>${d.rs2}</td><td>0x${d.mask.toString(16).padStart(4, '0').toUpperCase()}</td><td>${d.imm}</td></tr>`);
+}
+document.querySelector('#encTable tbody').innerHTML = rows.join('');
+</script>
+</body>
+</html>

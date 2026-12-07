@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumina Design Notes — from concept to platform</title>
+<meta name="claude:search" content="Design notes comparing each idea from an original GaN-photonic processor concept with physics and published evidence, marked proven, open research or conflicting, and how the simulator models it.">
+<meta name="description" content="How each idea in the original Lumina 1 GaN-photonic processor concept maps to physics, current evidence and the Lumina research platform.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <div class="page-head">
+    <div class="wrap">
+      <span class="eyebrow">Design notes</span>
+      <h1>From concept to platform</h1>
+      <p>Lumina 1 started as a hardware-software co-design proposal: a GaN-photonic processor running at 15&ndash;20 GHz. This page goes through each idea and asks three questions. What does physics allow? What has actually been demonstrated? And what does the platform do with it?</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="filter-bar" style="margin-top:0">
+        <span class="pill ok">proven</span><span class="small muted">demonstrated in products or many publications</span>
+        <span class="pill warn">open research</span><span class="small muted">possible in principle, not solved</span>
+        <span class="pill bad">conflicts with physics</span><span class="small muted">needs rethinking</span>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th style="min-width:180px">Concept idea</th><th>Status</th><th>Why</th><th style="min-width:200px">In the platform</th></tr></thead>
+        <tbody>
+          <tr><td>3D-stacked cache on top of logic, linked by TSVs</td><td><span class="pill ok">proven</span></td><td>Stacked cache dies are shipping in commercial CPUs. Short vertical links cut latency and energy per bit.</td><td>The "3D-stacked memory" preset. Hypothesis H1.</td></tr>
+          <tr><td>Optical interconnect with WDM (many colours per waveguide)</td><td><span class="pill ok">proven</span> for chip-to-chip</td><td>Silicon-photonic links with WDM are in products for chip-to-chip and package I/O. On a single die, the gain is less clear: modulators, detectors and lasers add latency and power.</td><td>The "Electro-photonic link" preset, with conversion latency and laser static power. Hypothesis H2.</td></tr>
+          <tr><td>Wide SIMD vector unit for AI</td><td><span class="pill ok">proven</span></td><td>Standard in CPUs and accelerators.</td><td>16 &times; 32-bit lanes, <code>VFMA</code>, <code>VMAC</code>, reductions, lane masks.</td></tr>
+          <tr><td>VLIW with a Parallel-Flag; fixed-length instructions; no microcode</td><td><span class="pill ok">proven</span>, with limits</td><td>VLIW works well for regular code such as DSP and graphics. Itanium showed it struggles with unpredictable general-purpose code.</td><td>The P bit, 4-wide bundles, a scoreboard. Measured in H3.</td></tr>
+          <tr><td>Lane-Mask, Op-Mode, Vector-ID fields</td><td><span class="pill ok">proven</span></td><td>Masking and class decoding are standard techniques.</td><td>16-bit mask field, 2-bit class field, base + offset addressing.</td></tr>
+          <tr><td><code>STREAM</code> "optical tunnel" between memory and ALU</td><td><span class="pill ok">proven</span> as streaming</td><td>The real-world form is streaming loads, prefetchers and DMA. The bottleneck is memory bandwidth, not the wire medium.</td><td><code>VLD.S</code> / <code>VST.S</code> with automatic pointer advance.</td></tr>
+          <tr><td>Multi-Chroma speculation (IF and ELSE in two colours, "no time lost")</td><td><span class="pill warn">reframed</span></td><td>Running both paths is real: it is called predication or eager execution. It always costs resources, and nested branches double the work at each level. Colour does not make it free.</td><td>Predicates <code>p1</code>&ndash;<code>p7</code>, <code>(p)</code> / <code>(!p)</code> guards. Trade-off measured in H4.</td></tr>
+          <tr><td>GaN logic at 15&ndash;20 GHz</td><td><span class="pill warn">open research</span></td><td>GaN excels in power and RF transistors. Dense CMOS logic needs fast p-channel devices, which remain immature in GaN. Higher voltage also raises dynamic power (P &prop; C&middot;V&sup2;&middot;f), which works against higher clocks.</td><td>Clock is a parameter (default 4 GHz). GaN is studied through the literature (H5).</td></tr>
+          <tr><td>Logic by light interference with zero heat (<code>S-AND</code>, <code>S-OR</code>)</td><td><span class="pill warn">open research</span></td><td>Interference is linear. Logic needs one signal to control another, which requires optical nonlinearity, signal restoration and cascadability. All three are long-standing unsolved problems. Lasers and converters also consume power.</td><td>Not in ISA v0.1. Photonics is modelled for data movement only.</td></tr>
+          <tr><td>Ring resonators as registers ("trapped light")</td><td><span class="pill bad">conflicts with physics</span></td><td>Light leaks out of resonators within picoseconds to nanoseconds, so it cannot hold state like a register. Waveguides are also about a micron wide, far larger than transistors.</td><td>Registers are electronic.</td></tr>
+          <tr><td>Event-driven, clockless execution with "infinite" clock speed</td><td><span class="pill bad">overstated</span></td><td>Asynchronous circuits are real and can save power, but speed is still bounded by gate and wire delay. Removing the clock removes a constraint, not the physics.</td><td>A cycle-level model with an explicit clock parameter.</td></tr>
+          <tr><td>Microfluidic cooling between layers; <code>COOL.FLOW</code></td><td><span class="pill warn">open research</span></td><td>Embedded microfluidic cooling is an active research area. Cooling is controlled by firmware and the power manager, not by application instructions.</td><td>Out of ISA scope. Shows up only as an energy budget.</td></tr>
+          <tr><td>"3&times; faster, 40% more efficient than Intel"</td><td><span class="pill bad">unsupported</span></td><td>No workload, baseline or measurement behind the number.</td><td>Replaced by measured, workload-specific comparisons with stated assumptions.</td></tr>
+          <tr><td>Competing with quantum processors</td><td><span class="pill">different problem</span></td><td>Quantum computers only help on specific problem classes such as factoring and molecular simulation. Classical processors, Lumina included, are a separate category, not a competitor.</td><td>Not a goal of the platform.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap grid grid-2">
+      <div class="card">
+        <h3>Why keep the bold version at all?</h3>
+        <p class="muted">Ambitious concepts generate good questions. The concept deck correctly saw that data movement, not arithmetic, now limits processors, and that light and 3D stacking are serious answers. The platform keeps those instincts and turns them into experiments.</p>
+      </div>
+      <div class="card">
+        <h3>Consistency fixes</h3>
+        <p class="muted">The deck used both 32-bit and 64-bit instruction lengths, and described a clockless design alongside a 20 GHz clock. ISA v0.1 settles on 64-bit words and an explicit, parameterised clock. The <a href="isa.html#changes">ISA changelog</a> lists every rename and removal.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/js/site.js"></script>
+</body>
+</html>
